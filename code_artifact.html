@@ -1,0 +1,1332 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>幾何大冒險：兩點之間線段最短</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet" />
+  <style>
+    /* 全局字體與星空背景 */
+    body {
+      font-family: 'Noto Sans TC', sans-serif;
+      background: radial-gradient(circle at 20% 20%, #1e1b4b 0%, #0f172a 55%, #090d16 100%);
+      color: #1e293b;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* 閃爍星星背景動畫 */
+    .star-bg {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      background-image: 
+        radial-gradient(2px 2px at 40px 60px, #ffffff, rgba(0,0,0,0)),
+        radial-gradient(2px 2px at 120px 180px, #fde047, rgba(0,0,0,0)),
+        radial-gradient(3px 3px at 260px 90px, #93c5fd, rgba(0,0,0,0)),
+        radial-gradient(2px 2px at 380px 240px, #ffffff, rgba(0,0,0,0)),
+        radial-gradient(2.5px 2.5px at 520px 140px, #fbcfe8, rgba(0,0,0,0)),
+        radial-gradient(2px 2px at 680px 310px, #fde047, rgba(0,0,0,0));
+      background-size: 750px 420px;
+      animation: twinkle 6s infinite alternate ease-in-out;
+    }
+
+    @keyframes twinkle {
+      0% { opacity: 0.65; }
+      100% { opacity: 1; }
+    }
+
+    /* 呼應圖片的白色雲朵外框與虛線內框 */
+    .cloud-board {
+      background: #ffffff;
+      border-radius: 42px 48px 44px 46px / 38px 42px 46px 40px;
+      box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45), inset 0 -6px 0 #e2e8f0;
+      position: relative;
+    }
+
+    .cloud-board-inner {
+      border: 3px dashed #3b82f6;
+      border-radius: 32px 36px 34px 35px / 28px 32px 36px 30px;
+    }
+
+    /* 魔法師吉祥物浮動動畫 */
+    @keyframes floatMascot {
+      0%, 100% { transform: translateY(0px) rotate(-2deg); }
+      50% { transform: translateY(-7px) rotate(2deg); }
+    }
+    .mascot-float {
+      animation: floatMascot 3s ease-in-out infinite;
+    }
+
+    /* 遊戲按鈕立體果凍感 */
+    .btn-3d {
+      transition: all 0.15s cubic-bezier(0.34, 1.56, 0.64, 1);
+      box-shadow: 0 5px 0 rgba(0, 0, 0, 0.2);
+    }
+    .btn-3d:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 rgba(0, 0, 0, 0.22);
+    }
+    .btn-3d:active:not(:disabled) {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.2);
+    }
+    .btn-3d:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* SVG 路線互動樣式 */
+    .route-path {
+      cursor: pointer;
+      transition: stroke 0.25s, stroke-width 0.25s, filter 0.25s;
+    }
+    .route-path:hover {
+      filter: drop-shadow(0 0 8px rgba(59, 130, 246, 0.7));
+    }
+
+    /* 彈跳提示動畫 */
+    @keyframes popIn {
+      0% { transform: scale(0.8); opacity: 0; }
+      70% { transform: scale(1.05); opacity: 1; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .pop-in {
+      animation: popIn 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    /* 虛擬直尺拖曳游標 */
+    .ruler-draggable {
+      cursor: grab;
+      touch-action: none;
+    }
+    .ruler-draggable:active {
+      cursor: grabbing;
+    }
+  </style>
+</head>
+<body class="p-3 sm:p-5 md:p-6 flex flex-col items-center justify-between">
+  <!-- 星空背景 -->
+  <div class="star-bg"></div>
+
+  <!-- 頂部狀態列 -->
+  <header class="relative z-10 w-full max-w-5xl flex flex-wrap items-center justify-between gap-3 mb-4 text-white">
+    <div class="flex items-center gap-3">
+      <div class="bg-indigo-600/80 backdrop-blur border-2 border-indigo-400 px-4 py-1.5 rounded-full flex items-center gap-2 shadow-lg">
+        <span class="text-xl">✨</span>
+        <h1 class="font-black text-base sm:text-xl tracking-wide text-yellow-300">幾何大冒險：兩點之間線段最短</h1>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 sm:gap-3">
+      <!-- 星星計分板 -->
+      <div class="bg-slate-900/80 border-2 border-yellow-400 px-4 py-1.5 rounded-full flex items-center gap-2 shadow-md">
+        <span class="text-xl">⭐</span>
+        <span class="font-bold text-sm sm:text-base text-yellow-300">獲得星星：<span id="star-count" class="text-white text-lg">0</span> / 15</span>
+      </div>
+
+      <!-- 知識小錦囊按鈕 -->
+      <button onclick="toggleModal('tip-modal', true)" class="btn-3d bg-amber-400 hover:bg-amber-300 text-slate-900 font-black px-3.5 py-1.5 rounded-full text-sm sm:text-base flex items-center gap-1.5">
+        <span>📜</span>
+        <span class="hidden sm:inline">知識小錦囊</span>
+      </button>
+
+      <!-- 音效開關 -->
+      <button id="sound-toggle" onclick="toggleSound()" class="btn-3d bg-sky-500 hover:bg-sky-400 text-white font-bold p-2 rounded-full text-lg" title="切換音效">
+        🔊
+      </button>
+    </div>
+  </header>
+
+  <!-- 關卡導覽列 -->
+  <nav class="relative z-10 w-full max-w-5xl mb-4">
+    <div class="grid grid-cols-5 gap-1.5 sm:gap-3 bg-slate-900/70 backdrop-blur p-2 rounded-2xl border border-indigo-500/40" id="level-nav">
+      <!-- 由 JS 動態生成 5 個關卡按鈕 -->
+    </div>
+  </nav>
+
+  <!-- 主遊戲白雲畫板 -->
+  <main class="relative z-10 w-full max-w-5xl cloud-board p-2.5 sm:p-4 my-auto">
+    <div class="cloud-board-inner p-4 sm:p-6 md:p-8 min-h-[510px] flex flex-col justify-between relative">
+      
+      <!-- 頂部標題與可愛紅斗篷魔法師吉祥物 -->
+      <div class="flex flex-col sm:flex-row items-center gap-3 sm:gap-5 mb-4 border-b-2 border-slate-100 pb-3">
+        <!-- SVG 紅斗篷小黑貓精靈魔法師 (呼應圖片角色) -->
+        <div class="mascot-float shrink-0 select-none" aria-hidden="true">
+          <svg width="78" height="84" viewBox="0 0 100 110">
+            <!-- 紅色魔法斗篷 -->
+            <path d="M22,52 Q8,78 14,96 Q50,104 86,96 Q92,78 78,52 Z" fill="#dc2626" stroke="#991b1b" stroke-width="2.5"/>
+            <path d="M26,56 Q16,78 21,92 Q50,98 79,92 Q84,78 74,56 Z" fill="#ef4444"/>
+            <!-- 腳丫 -->
+            <ellipse cx="40" cy="96" rx="8" ry="5" fill="#111827"/>
+            <ellipse cx="60" cy="96" rx="8" ry="5" fill="#111827"/>
+            <!-- 圓滾滾黑色身體 -->
+            <circle cx="50" cy="66" r="26" fill="#111827"/>
+            <!-- 小手 -->
+            <ellipse cx="23" cy="68" rx="6" ry="9" transform="rotate(20 23 68)" fill="#111827"/>
+            <ellipse cx="77" cy="68" rx="6" ry="9" transform="rotate(-20 77 68)" fill="#111827"/>
+            <!-- 亮晶晶大眼睛 -->
+            <circle cx="41" cy="58" r="5.5" fill="#ffffff"/>
+            <circle cx="59" cy="58" r="5.5" fill="#ffffff"/>
+            <circle cx="42" cy="58" r="3" fill="#0f172a"/>
+            <circle cx="60" cy="58" r="3" fill="#0f172a"/>
+            <circle cx="43" cy="56.5" r="1.2" fill="#ffffff"/>
+            <circle cx="61" cy="56.5" r="1.2" fill="#ffffff"/>
+            <!-- 微笑嘴巴與小腮紅 -->
+            <path d="M46,65 Q50,69 54,65" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>
+            <ellipse cx="34" cy="63" rx="3.5" ry="2" fill="#f43f5e" opacity="0.7"/>
+            <ellipse cx="66" cy="63" rx="3.5" ry="2" fill="#f43f5e" opacity="0.7"/>
+            <!-- 紅色尖頂魔法師帽子 -->
+            <path d="M26,44 Q50,36 74,44 Q62,22 64,6 Q46,16 26,44 Z" fill="#ef4444" stroke="#b91c1c" stroke-width="2"/>
+            <ellipse cx="50" cy="44" rx="28" ry="6" fill="#dc2626" stroke="#991b1b" stroke-width="2"/>
+            <!-- 帽徽星星 -->
+            <polygon points="50,24 52,29 57,29 53,32 54,37 50,34 46,37 47,32 43,29 48,29" fill="#fde047"/>
+          </svg>
+        </div>
+
+        <div class="text-center sm:text-left flex-1">
+          <div class="inline-block bg-indigo-100 text-indigo-700 font-black text-xs sm:text-sm px-3 py-1 rounded-full mb-1" id="level-badge">
+            第一關
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-black text-slate-800 tracking-tight" id="level-title">
+            第一關：認識線段、射線與直線
+          </h2>
+          <p class="text-slate-600 font-bold text-sm sm:text-base mt-1" id="level-subtitle">
+            點擊下方圖形，幫魔法師找出哪一個是可以測量長度的「線段」！
+          </p>
+        </div>
+      </div>
+
+      <!-- 動態關卡內容區 -->
+      <div id="stage-container" class="flex-1 flex flex-col justify-center">
+        <!-- 內容由 JS 動態渲染 -->
+      </div>
+
+      <!-- 底部回饋訊息與過關控制列 -->
+      <div class="mt-5 pt-3 border-t-2 border-slate-100 flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div id="feedback-box" class="flex items-center gap-2 text-sm sm:text-base font-bold text-slate-600 bg-slate-100 px-4 py-2 rounded-2xl w-full sm:w-auto">
+          <span id="feedback-icon">💡</span>
+          <span id="feedback-text">完成本關任務即可獲得 3 顆魔法星星！</span>
+        </div>
+
+        <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+          <button id="prev-btn" onclick="changeLevel(currentLevel - 1)" class="btn-3d bg-slate-200 hover:bg-slate-300 text-slate-700 font-black px-4 py-2.5 rounded-2xl text-sm sm:text-base">
+            ⬅️ 上一關
+          </button>
+          <button id="next-btn" onclick="changeLevel(currentLevel + 1)" class="btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black px-5 py-2.5 rounded-2xl text-sm sm:text-base">
+            下一關 ➡️
+          </button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 知識小錦囊彈窗 -->
+  <div id="tip-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/75 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 sm:p-8 border-4 border-amber-400 shadow-2xl pop-in relative">
+      <button onclick="toggleModal('tip-modal', false)" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 font-black text-slate-600 flex items-center justify-center">✕</button>
+      <div class="flex items-center gap-3 mb-4">
+        <span class="text-4xl">📜</span>
+        <h3 class="text-2xl font-black text-slate-800">魔法師的幾何小錦囊</h3>
+      </div>
+      
+      <div class="space-y-4 text-slate-700 font-medium leading-relaxed">
+        <div class="bg-amber-50 border-2 border-amber-300 rounded-2xl p-4">
+          <p class="font-black text-amber-800 text-lg mb-1">🌟 核心定理：兩點之間線段最短</p>
+          <p class="text-slate-800 font-bold">
+            兩點之間所有連線中，<span class="text-rose-600 underline decoration-wavy">線段最短</span>。<br/>
+            連接兩點間線段的<span class="text-indigo-600 font-black">長度</span>，叫做這兩點間的<span class="text-indigo-600 font-black">距離</span>。
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center text-sm">
+          <div class="bg-sky-50 border border-sky-200 p-3 rounded-2xl">
+            <div class="font-black text-sky-700 mb-1">線段</div>
+            <div class="text-xs text-slate-600">有 <b>2</b> 個端點<br/>不能延伸<br/><span class="text-emerald-600 font-bold">✔ 可以量長度</span></div>
+          </div>
+          <div class="bg-purple-50 border border-purple-200 p-3 rounded-2xl">
+            <div class="font-black text-purple-700 mb-1">射線</div>
+            <div class="text-xs text-slate-600">有 <b>1</b> 個端點<br/>向一端無限延伸<br/><span class="text-rose-500 font-bold">✘ 無法量長度</span></div>
+          </div>
+          <div class="bg-emerald-50 border border-emerald-200 p-3 rounded-2xl">
+            <div class="font-black text-emerald-700 mb-1">直線</div>
+            <div class="text-xs text-slate-600">有 <b>0</b> 個端點<br/>向兩端無限延伸<br/><span class="text-rose-500 font-bold">✘ 無法量長度</span></div>
+          </div>
+        </div>
+      </div>
+
+      <button onclick="toggleModal('tip-modal', false)" class="mt-6 w-full btn-3d bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-2xl text-lg">
+        我記住了！繼續冒險 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- 全部通關慶祝彈窗 -->
+  <div id="victory-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-6 sm:p-8 border-4 border-yellow-400 shadow-2xl pop-in text-center">
+      <div class="text-6xl mb-3">🏆</div>
+      <h3 class="text-2xl sm:text-3xl font-black text-slate-800 mb-2">恭喜成為幾何小博士！</h3>
+      <p class="text-slate-600 font-bold mb-4">你已經成功破解所有「兩點之間線段最短」的魔法謎題，收集滿 15 顆星星！</p>
+      <div class="bg-yellow-50 border-2 border-yellow-300 rounded-2xl p-4 mb-6 text-left text-sm font-bold text-slate-700">
+        📌 今日學習成就：<br/>
+        ✅ 分辨線段、射線與直線<br/>
+        ✅ 使用直尺測量兩點間的距離<br/>
+        ✅ 驗證線段比折線、曲線都短<br/>
+        ✅ 解決小明上學路線與生活應用題
+      </div>
+      <button onclick="toggleModal('victory-modal', false)" class="w-full btn-3d bg-emerald-500 hover:bg-emerald-400 text-white font-black py-3 rounded-2xl text-lg">
+        太棒了！自由複習關卡 ✨
+      </button>
+    </div>
+  </div>
+
+  <script>
+    /* ==========================================================================
+       1. Web Audio API 音效合成器 (無需外部音效檔案)
+       ========================================================================== */
+    let soundEnabled = true;
+    let audioCtx = null;
+
+    function initAudio() {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      }
+      if (audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+
+    function playSound(type) {
+      if (!soundEnabled) return;
+      try {
+        initAudio();
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        if (type === 'click') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(520, now);
+          osc.frequency.exponentialRampToValueAtTime(780, now + 0.08);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.08);
+          osc.start(now);
+          osc.stop(now + 0.09);
+        } else if (type === 'correct') {
+          // 歡快三連音 Do-Mi-Sol
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          notes.forEach((freq, idx) => {
+            const o = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            o.type = 'triangle';
+            o.frequency.setValueAtTime(freq, now + idx * 0.09);
+            g.gain.setValueAtTime(0.18, now + idx * 0.09);
+            g.gain.exponentialRampToValueAtTime(0.01, now + idx * 0.09 + 0.22);
+            o.connect(g);
+            g.connect(audioCtx.destination);
+            o.start(now + idx * 0.09);
+            o.stop(now + idx * 0.09 + 0.24);
+          });
+        } else if (type === 'wrong') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.linearRampToValueAtTime(160, now + 0.22);
+          gain.gain.setValueAtTime(0.12, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.24);
+          osc.start(now);
+          osc.stop(now + 0.25);
+        } else if (type === 'race') {
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(680, now + 0.25);
+          gain.gain.setValueAtTime(0.15, now);
+          gain.gain.exponentialRampToValueAtTime(0.01, now + 0.26);
+          osc.start(now);
+          osc.stop(now + 0.27);
+        }
+      } catch (e) {
+        // 忽略瀏覽器自動播放限制錯誤
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById('sound-toggle');
+      btn.textContent = soundEnabled ? '🔊' : '🔇';
+      if (soundEnabled) playSound('click');
+    }
+
+    function toggleModal(id, show) {
+      playSound('click');
+      const el = document.getElementById(id);
+      if (show) {
+        el.classList.remove('hidden');
+        el.classList.add('flex');
+      } else {
+        el.classList.add('hidden');
+        el.classList.remove('flex');
+      }
+    }
+
+    /* ==========================================================================
+       2. 遊戲全域狀態與關卡資料
+       ========================================================================== */
+    let currentLevel = 1;
+    const levelStars = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+
+    const levelsMeta = [
+      {
+        id: 1,
+        short: '第一關',
+        name: '認識線與線段',
+        title: '第一關：認識線段、射線與直線',
+        subtitle: '只有「線段」有兩個端點且可以測量長度！請點擊選出所有的「線段」吧！'
+      },
+      {
+        id: 2,
+        short: '第二關',
+        name: '測量大挑戰',
+        title: '第二關：測量大挑戰（兩點間的距離）',
+        subtitle: '拖曳魔法直尺（或點擊自動對齊），量出寶石 A 到寶石 B 的線段長度！'
+      },
+      {
+        id: 3,
+        short: '第三關',
+        name: '小螞蟻找食物',
+        title: '第三關：小螞蟻找食物（路徑比一比）',
+        subtitle: '小螞蟻肚子餓了！點擊你認為「最近」的路徑幫牠最快吃到方糖！'
+      },
+      {
+        id: 4,
+        short: '第四關',
+        name: '活學活用上學路',
+        title: '第四關：活學活用——小明去上學！',
+        subtitle: '觀察地圖，回答小明去上學有幾條路、哪條最近，再用魔法動畫驗證！'
+      },
+      {
+        id: 5,
+        short: '第五關',
+        name: '生活應用測驗',
+        title: '第五關：生活應用小測驗',
+        subtitle: '生活中的「兩點之間線段最短」現象，你能全部判斷正確嗎？'
+      }
+    ];
+
+    function awardStars(level, count = 3) {
+      if (levelStars[level] < count) {
+        levelStars[level] = count;
+        updateHeaderAndNav();
+        const total = Object.values(levelStars).reduce((a, b) => a + b, 0);
+        if (total === 15) {
+          setTimeout(() => toggleModal('victory-modal', true), 900);
+        }
+      }
+    }
+
+    function updateHeaderAndNav() {
+      const total = Object.values(levelStars).reduce((a, b) => a + b, 0);
+      document.getElementById('star-count').textContent = total;
+
+      const nav = document.getElementById('level-nav');
+      nav.innerHTML = levelsMeta.map(lvl => {
+        const isActive = lvl.id === currentLevel;
+        const done = levelStars[lvl.id] === 3;
+        return `
+          <button onclick="changeLevel(${lvl.id})"
+            class="flex flex-col items-center justify-center py-2 px-1 rounded-xl font-bold transition-all text-xs sm:text-sm
+            ${isActive ? 'bg-yellow-400 text-slate-950 scale-105 shadow-md' : 'bg-slate-800/90 text-slate-200 hover:bg-slate-700'}">
+            <div class="flex items-center gap-1">
+              <span>${lvl.short}</span>
+              <span>${done ? '⭐' : ''}</span>
+            </div>
+            <span class="text-[11px] sm:text-xs opacity-90 truncate max-w-full">${lvl.name}</span>
+          </button>
+        `;
+      }).join('');
+
+      document.getElementById('prev-btn').disabled = currentLevel === 1;
+      document.getElementById('next-btn').disabled = currentLevel === 5;
+    }
+
+    function setFeedback(type, text) {
+      const box = document.getElementById('feedback-box');
+      const icon = document.getElementById('feedback-icon');
+      const msg = document.getElementById('feedback-text');
+      msg.textContent = text;
+
+      box.className = 'flex items-center gap-2 text-sm sm:text-base font-bold px-4 py-2 rounded-2xl w-full sm:w-auto transition-colors ';
+      if (type === 'success') {
+        box.className += 'bg-emerald-100 text-emerald-800 border border-emerald-300';
+        icon.textContent = '🎉';
+      } else if (type === 'error') {
+        box.className += 'bg-rose-100 text-rose-800 border border-rose-300';
+        icon.textContent = '🤔';
+      } else {
+        box.className += 'bg-sky-50 text-sky-900 border border-sky-200';
+        icon.textContent = '💡';
+      }
+    }
+
+    function changeLevel(lvl) {
+      if (lvl < 1 || lvl > 5) return;
+      playSound('click');
+      currentLevel = lvl;
+      const meta = levelsMeta[lvl - 1];
+      document.getElementById('level-badge').textContent = `${meta.short} / 共 5 關`;
+      document.getElementById('level-title').textContent = meta.title;
+      document.getElementById('level-subtitle').textContent = meta.subtitle;
+
+      updateHeaderAndNav();
+      if (lvl === 1) renderLevel1();
+      if (lvl === 2) renderLevel2();
+      if (lvl === 3) renderLevel3();
+      if (lvl === 4) renderLevel4();
+      if (lvl === 5) renderLevel5();
+    }
+
+    /* ==========================================================================
+       3. 第一關：認識線段、射線與直線
+       ========================================================================== */
+    let l1Selected = new Set();
+    const l1Items = [
+      { id: 'a', name: '圖形 ①', type: 'segment', label: '線段 AB', desc: '有兩個端點，直直的，可以量長度！' },
+      { id: 'b', name: '圖形 ②', type: 'ray', label: '射線', desc: '只有一個端點，另一端無限延伸喔！' },
+      { id: 'c', name: '圖形 ③', type: 'curve', label: '曲線', desc: '彎彎曲曲的線，不是線段。' },
+      { id: 'd', name: '圖形 ④', type: 'line', label: '直線', desc: '沒有端點，兩端都可以無限延伸！' },
+      { id: 'e', name: '圖形 ⑤', type: 'segment', label: '斜線段 CD', desc: '雖然斜斜的，但直直的且有兩個端點，是線段！' },
+      { id: 'f', name: '圖形 ⑥', type: 'polyline', label: '折線', desc: '由好幾條線段轉折接起來的折線。' }
+    ];
+
+    function renderLevel1() {
+      l1Selected.clear();
+      setFeedback('info', '提示：線段必須「直直的」而且有「2 個端點」（共 2 個正確答案）。');
+      const container = document.getElementById('stage-container');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 my-2">
+          ${l1Items.map(item => `
+            <div id="l1-card-${item.id}" onclick="toggleL1Card('${item.id}')"
+              class="cursor-pointer rounded-2xl border-3 border-slate-200 bg-slate-50 hover:bg-indigo-50/70 p-3 sm:p-4 flex flex-col items-center justify-between transition-all select-none shadow-sm">
+              <div class="text-xs font-black text-slate-400 self-start">${item.name}</div>
+              <svg viewBox="0 0 180 75" class="w-full h-20 my-1">
+                ${getL1Svg(item.type)}
+              </svg>
+              <div id="l1-tag-${item.id}" class="text-xs sm:text-sm font-bold text-slate-600 mt-1">點擊選擇</div>
+            </div>
+          `).join('')}
+        </div>
+        <div class="flex justify-center mt-4">
+          <button onclick="checkLevel1()" class="btn-3d bg-indigo-600 hover:bg-indigo-500 text-white font-black px-8 py-3 rounded-2xl text-base sm:text-lg">
+            ✨ 送出答案檢查
+          </button>
+        </div>
+      `;
+    }
+
+    function getL1Svg(type) {
+      if (type === 'segment') {
+        return `
+          <line x1="30" y1="38" x2="150" y2="38" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="30" cy="38" r="6" fill="#ef4444"/>
+          <circle cx="150" cy="38" r="6" fill="#ef4444"/>
+          <text x="25" y="24" font-size="13" font-weight="bold" fill="#334155">A</text>
+          <text x="145" y="24" font-size="13" font-weight="bold" fill="#334155">B</text>
+        `;
+      }
+      if (type === 'ray') {
+        return `
+          <line x1="35" y1="38" x2="165" y2="38" stroke="#9333ea" stroke-width="5"/>
+          <polygon points="168,38 156,31 156,45" fill="#9333ea"/>
+          <circle cx="35" cy="38" r="6" fill="#ef4444"/>
+        `;
+      }
+      if (type === 'curve') {
+        return `
+          <path d="M25,52 Q65,10 95,42 T155,25" fill="none" stroke="#f59e0b" stroke-width="5" stroke-linecap="round"/>
+          <circle cx="25" cy="52" r="5" fill="#ef4444"/>
+          <circle cx="155" cy="25" r="5" fill="#ef4444"/>
+        `;
+      }
+      if (type === 'line') {
+        return `
+          <line x1="15" y1="38" x2="165" y2="38" stroke="#0d9488" stroke-width="5"/>
+          <polygon points="12,38 24,31 24,45" fill="#0d9488"/>
+          <polygon points="168,38 156,31 156,45" fill="#0d9488"/>
+        `;
+      }
+      if (type === 'polyline') {
+        return `
+          <polyline points="25,55 75,20 115,55 155,22" fill="none" stroke="#ec4899" stroke-width="5" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="25" cy="55" r="5" fill="#ef4444"/>
+          <circle cx="155" cy="22" r="5" fill="#ef4444"/>
+        `;
+      }
+      // 斜線段
+      return `
+        <line x1="35" y1="58" x2="145" y2="18" stroke="#2563eb" stroke-width="5" stroke-linecap="round"/>
+        <circle cx="35" cy="58" r="6" fill="#ef4444"/>
+        <circle cx="145" cy="18" r="6" fill="#ef4444"/>
+        <text x="22" y="55" font-size="13" font-weight="bold" fill="#334155">C</text>
+        <text x="150" y="24" font-size="13" font-weight="bold" fill="#334155">D</text>
+      `;
+    }
+
+    function toggleL1Card(id) {
+      playSound('click');
+      const card = document.getElementById(`l1-card-${id}`);
+      const tag = document.getElementById(`l1-tag-${id}`);
+      if (l1Selected.has(id)) {
+        l1Selected.delete(id);
+        card.classList.remove('border-indigo-500', 'bg-indigo-100', 'ring-4', 'ring-indigo-200');
+        card.classList.add('border-slate-200', 'bg-slate-50');
+        tag.textContent = '點擊選擇';
+        tag.className = 'text-xs sm:text-sm font-bold text-slate-600 mt-1';
+      } else {
+        l1Selected.add(id);
+        card.classList.remove('border-slate-200', 'bg-slate-50');
+        card.classList.add('border-indigo-500', 'bg-indigo-100', 'ring-4', 'ring-indigo-200');
+        tag.textContent = '✔ 已選為線段';
+        tag.className = 'text-xs sm:text-sm font-black text-indigo-700 mt-1';
+      }
+    }
+
+    function checkLevel1() {
+      const correctIds = ['a', 'e'];
+      const isRight = l1Selected.size === 2 && correctIds.every(id => l1Selected.has(id));
+
+      l1Items.forEach(item => {
+        const tag = document.getElementById(`l1-tag-${item.id}`);
+        tag.textContent = `${item.label}`;
+      });
+
+      if (isRight) {
+        playSound('correct');
+        awardStars(1, 3);
+        setFeedback('success', '太厲害了！圖形 ① 和 ⑤ 都是直直的且有兩個端點的「線段」，獲得 3 顆星星！');
+      } else {
+        playSound('wrong');
+        setFeedback('error', '再仔細看看喔！射線和直線會無限延伸，曲線和折線不是直的，只有 2 個圖形是線段！');
+      }
+    }
+
+    /* ==========================================================================
+       4. 第二關：測量大挑戰（虛擬直尺量長度）
+       ========================================================================== */
+    let rulerX = 60;
+    let rulerY = 145;
+    let isDraggingRuler = false;
+    let dragOffsetX = 0;
+    let dragOffsetY = 0;
+
+    function renderLevel2() {
+      rulerX = 50;
+      rulerY = 145;
+      setFeedback('info', '提示：把直尺的「0 刻度」對準紅點 A，看看藍點 B 對到幾公分！');
+      const container = document.getElementById('stage-container');
+
+      // SVG 座標：A 在 x=140, B 在 x=460 -> 距離 320px，每 40px = 1 公分，所以正確答案是 8 公分
+      container.innerHTML = `
+        <div class="flex flex-col items-center">
+          <div class="w-full max-w-2xl bg-sky-50 border-2 border-sky-200 rounded-2xl p-2 relative overflow-hidden">
+            <svg id="ruler-svg" viewBox="0 0 640 240" class="w-full h-52 sm:h-60 select-none">
+              <!-- 背景網格 -->
+              <defs>
+                <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
+                  <path d="M 20 0 L 0 0 0 20" fill="none" stroke="#e0f2fe" stroke-width="1"/>
+                </pattern>
+              </defs>
+              <rect width="640" height="240" fill="url(#grid)" />
+
+              <!-- 輔助虛線 -->
+              <line x1="140" y1="65" x2="140" y2="195" stroke="#94a3b8" stroke-dasharray="5,5" stroke-width="2"/>
+              <line x1="460" y1="65" x2="460" y2="195" stroke="#94a3b8" stroke-dasharray="5,5" stroke-width="2"/>
+
+              <!-- 待測量的線段 AB -->
+              <line x1="140" y1="75" x2="460" y2="75" stroke="#4f46e5" stroke-width="7" stroke-linecap="round"/>
+              <circle cx="140" cy="75" r="10" fill="#ef4444" stroke="#ffffff" stroke-width="3"/>
+              <circle cx="460" cy="75" r="10" fill="#0ea5e9" stroke="#ffffff" stroke-width="3"/>
+              <text x="122" y="52" font-size="18" font-weight="900" fill="#dc2626">起點 A</text>
+              <text x="442" y="52" font-size="18" font-weight="900" fill="#0284c7">終點 B</text>
+
+              <!-- 可拖曳的魔法直尺 (0刻度在局部 x=20 處，每 40px = 1cm，共 10cm) -->
+              <g id="magic-ruler" class="ruler-draggable" transform="translate(${rulerX}, ${rulerY})">
+                <rect x="0" y="0" width="440" height="64" rx="8" fill="#fde047" stroke="#ca8a04" stroke-width="3" opacity="0.94"/>
+                <rect x="0" y="0" width="440" height="14" rx="4" fill="#facc15"/>
+                ${generateRulerTicks()}
+                <text x="220" y="54" text-anchor="middle" font-size="13" font-weight="900" fill="#854d0e">✨ 按住拖曳魔法直尺 (單位：公分 cm) ✨</text>
+              </g>
+            </svg>
+          </div>
+
+          <!-- 輔助對齊與答題區 -->
+          <div class="flex flex-wrap items-center justify-center gap-3 mt-4">
+            <button onclick="snapRuler()" class="btn-3d bg-amber-400 hover:bg-amber-300 text-slate-900 font-black px-4 py-2.5 rounded-2xl text-sm">
+              🧲 幫我把 0 刻度對齊 A 點
+            </button>
+
+            <div class="flex items-center gap-2 bg-slate-100 px-4 py-2 rounded-2xl border-2 border-slate-200">
+              <span class="font-black text-slate-700 text-sm sm:text-base">A、B 兩點間的距離是：</span>
+              ${[6, 7, 8, 9].map(cm => `
+                <button onclick="checkLevel2(${cm})" class="btn-3d bg-white hover:bg-indigo-600 hover:text-white text-indigo-700 border-2 border-indigo-300 font-black px-3.5 py-1.5 rounded-xl text-base">
+                  ${cm} cm
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+
+      setupRulerDrag();
+    }
+
+    function generateRulerTicks() {
+      let svg = '';
+      for (let i = 0; i <= 10; i++) {
+        const x = 20 + i * 40;
+        svg += `<line x1="${x}" y1="0" x2="${x}" y2="22" stroke="#713f12" stroke-width="2.5"/>`;
+        svg += `<text x="${x}" y="37" text-anchor="middle" font-size="14" font-weight="900" fill="#713f12">${i}</text>`;
+        if (i < 10) {
+          svg += `<line x1="${x + 20}" y1="0" x2="${x + 20}" y2="14" stroke="#a16207" stroke-width="1.5"/>`;
+        }
+      }
+      return svg;
+    }
+
+    function setupRulerDrag() {
+      const svg = document.getElementById('ruler-svg');
+      const ruler = document.getElementById('magic-ruler');
+      if (!svg || !ruler) return;
+
+      const getSvgPoint = (clientX, clientY) => {
+        const pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        return pt.matrixTransform(svg.getScreenCTM().inverse());
+      };
+
+      const startDrag = (e) => {
+        isDraggingRuler = true;
+        const touch = e.touches ? e.touches[0] : e;
+        const p = getSvgPoint(touch.clientX, touch.clientY);
+        dragOffsetX = p.x - rulerX;
+        dragOffsetY = p.y - rulerY;
+      };
+
+      const moveDrag = (e) => {
+        if (!isDraggingRuler) return;
+        e.preventDefault();
+        const touch = e.touches ? e.touches[0] : e;
+        const p = getSvgPoint(touch.clientX, touch.clientY);
+        rulerX = Math.max(-10, Math.min(210, p.x - dragOffsetX));
+        rulerY = Math.max(82, Math.min(170, p.y - dragOffsetY));
+        ruler.setAttribute('transform', `translate(${rulerX}, ${rulerY})`);
+      };
+
+      const endDrag = () => { isDraggingRuler = false; };
+
+      ruler.addEventListener('mousedown', startDrag);
+      window.addEventListener('mousemove', moveDrag);
+      window.addEventListener('mouseup', endDrag);
+
+      ruler.addEventListener('touchstart', startDrag, { passive: false });
+      window.addEventListener('touchmove', moveDrag, { passive: false });
+      window.addEventListener('touchend', endDrag);
+    }
+
+    function snapRuler() {
+      playSound('click');
+      // A 點在 x=140，直尺 0 刻度在 local x=20，所以 rulerX = 120 完美對齊
+      rulerX = 120;
+      rulerY = 92;
+      const ruler = document.getElementById('magic-ruler');
+      if (ruler) ruler.setAttribute('transform', `translate(${rulerX}, ${rulerY})`);
+      setFeedback('info', '已經把直尺的 0 刻度對準起點 A 了！快看看終點 B 對到數字幾？');
+    }
+
+    function checkLevel2(ans) {
+      if (ans === 8) {
+        playSound('correct');
+        snapRuler();
+        awardStars(2, 3);
+        setFeedback('success', '答對了！連接兩點間線段的長度（8 公分），就叫做這兩點間的「距離」！獲得 3 顆星星！');
+      } else {
+        playSound('wrong');
+        setFeedback('error', `不是 ${ans} cm 喔！記得先把直尺的「0」對準起點 A，再讀取終點 B 的刻度！`);
+      }
+    }
+
+    /* ==========================================================================
+       5. 第三關：小螞蟻找食物（比較折線、曲線與線段）
+       ========================================================================== */
+    function renderLevel3() {
+      setFeedback('info', '提示：小螞蟻從左邊出發，點擊畫面上你認為「最近」的那條路！');
+      const container = document.getElementById('stage-container');
+
+      container.innerHTML = `
+        <div class="flex flex-col items-center">
+          <div class="w-full max-w-2xl bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3">
+            <svg viewBox="0 0 600 240" class="w-full h-56 sm:h-64 select-none">
+              <!-- 上方折線 (路線 A) -->
+              <g onclick="selectAntPath('top')" class="route-path">
+                <polyline id="ant-path-top" points="95,120 220,40 380,40 505,120" fill="none" stroke="#94a3b8" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+                <rect x="245" y="16" width="110" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+                <text x="300" y="34" text-anchor="middle" font-size="13" font-weight="900" fill="#475569">① 爬山折線</text>
+              </g>
+
+              <!-- 中間線段 (路線 B) -->
+              <g onclick="selectAntPath('mid')" class="route-path">
+                <line id="ant-path-mid" x1="95" y1="120" x2="505" y2="120" stroke="#94a3b8" stroke-width="10" stroke-linecap="round"/>
+                <rect x="245" y="92" width="110" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+                <text x="300" y="110" text-anchor="middle" font-size="13" font-weight="900" fill="#475569">② 直直小路</text>
+              </g>
+
+              <!-- 下方波浪曲線 (路線 C) -->
+              <g onclick="selectAntPath('bot')" class="route-path">
+                <path id="ant-path-bot" d="M95,120 Q195,215 300,165 T505,120" fill="none" stroke="#94a3b8" stroke-width="10" stroke-linecap="round"/>
+                <rect x="245" y="188" width="110" height="26" rx="13" fill="#ffffff" stroke="#94a3b8" stroke-width="2"/>
+                <text x="300" y="206" text-anchor="middle" font-size="13" font-weight="900" fill="#475569">③ 繞彎曲線</text>
+              </g>
+
+              <!-- 起點：小螞蟻 -->
+              <circle cx="95" cy="120" r="26" fill="#fef3c7" stroke="#f59e0b" stroke-width="3"/>
+              <text x="95" y="128" text-anchor="middle" font-size="28">🐜</text>
+              <text x="95" y="164" text-anchor="middle" font-size="14" font-weight="900" fill="#92400e">小螞蟻</text>
+
+              <!-- 終點：美味方糖/蛋糕 -->
+              <circle cx="505" cy="120" r="26" fill="#fce7f3" stroke="#ec4899" stroke-width="3"/>
+              <text x="505" y="128" text-anchor="middle" font-size="28">🍰</text>
+              <text x="505" y="164" text-anchor="middle" font-size="14" font-weight="900" fill="#9d174d">美味蛋糕</text>
+
+              <!-- 動畫小螞蟻標記 -->
+              <text id="moving-ant" x="95" y="128" text-anchor="middle" font-size="28" opacity="0">🐜</text>
+            </svg>
+          </div>
+
+          <div class="flex flex-wrap justify-center gap-3 mt-4">
+            <button onclick="selectAntPath('top')" class="btn-3d bg-slate-100 hover:bg-amber-100 border-2 border-slate-300 font-black px-4 py-2 rounded-2xl text-slate-700">選 ① 爬山折線</button>
+            <button onclick="selectAntPath('mid')" class="btn-3d bg-slate-100 hover:bg-emerald-100 border-2 border-slate-300 font-black px-4 py-2 rounded-2xl text-slate-700">選 ② 直直小路</button>
+            <button onclick="selectAntPath('bot')" class="btn-3d bg-slate-100 hover:bg-amber-100 border-2 border-slate-300 font-black px-4 py-2 rounded-2xl text-slate-700">選 ③ 繞彎曲線</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function selectAntPath(choice) {
+      playSound('click');
+      ['top', 'mid', 'bot'].forEach(k => {
+        document.getElementById(`ant-path-${k}`).setAttribute('stroke', k === choice ? '#f59e0b' : '#cbd5e1');
+      });
+
+      if (choice === 'mid') {
+        document.getElementById('ant-path-mid').setAttribute('stroke', '#10b981');
+        playSound('correct');
+        awardStars(3, 3);
+        setFeedback('success', '完全正確！中間的「線段」最短，小螞蟻沿著直直小路最快吃到蛋糕啦！獲得 3 顆星星！');
+      } else {
+        playSound('wrong');
+        const label = choice === 'top' ? '折線（約 530 步）' : '曲線（約 560 步）';
+        setFeedback('error', `這條是${label}，繞遠路了！中間直直的線段只有 410 步，再試一次吧！`);
+      }
+    }
+
+    /* ==========================================================================
+       6. 第四關（核心關卡）：活學活用——小明去上學！（完整還原並擴展圖片）
+       ========================================================================== */
+    let l4CountAns = null;
+    let l4ShortestAns = null;
+    let l4RaceRunning = false;
+    let l4Straightened = false;
+
+    function renderLevel4() {
+      l4CountAns = null;
+      l4ShortestAns = null;
+      l4RaceRunning = false;
+      l4Straightened = false;
+
+      setFeedback('info', '步驟 1：先回答右方的兩個問題，再按「出發動畫驗證」或「拉直比較」體驗魔法！');
+      const container = document.getElementById('stage-container');
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+          
+          <!-- 左側：還原圖片的「小明家 -> 學校」互動地圖畫布 (佔 7 欄) -->
+          <div class="lg:col-span-7 bg-slate-50 border-3 border-indigo-200 rounded-3xl p-3 relative shadow-inner">
+            <div class="flex items-center justify-between px-2 mb-1">
+              <span class="text-xs sm:text-sm font-black text-indigo-700 bg-indigo-100 px-3 py-0.5 rounded-full">📍 小明上學路線圖</span>
+              <span id="l4-mode-tag" class="text-xs font-bold text-slate-500">點擊路線或按鈕可選擇</span>
+            </div>
+
+            <svg id="xiaoming-svg" viewBox="0 0 560 310" class="w-full h-64 sm:h-72 select-none">
+              <!-- ====== 正常地圖模式群組 ====== -->
+              <g id="l4-map-group">
+                <!-- 路線 1（上方折線）：小明家(100,155) -> 郵局(280,62) -> 學校(460,155) -->
+                <g onclick="chooseL4Route('top')" class="route-path">
+                  <polyline id="route-top-bg" points="100,155 280,62 460,155" fill="none" stroke="#94a3b8" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/>
+                  <polyline id="route-top" points="100,155 280,62 460,155" fill="none" stroke="#dbeafe" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+                </g>
+
+                <!-- 路線 2（中間線段）：小明家(100,155) -> 學校(460,155) -->
+                <g onclick="chooseL4Route('mid')" class="route-path">
+                  <line id="route-mid-bg" x1="100" y1="155" x2="460" y2="155" stroke="#94a3b8" stroke-width="14" stroke-linecap="round"/>
+                  <line id="route-mid" x1="100" y1="155" x2="460" y2="155" stroke="#dbeafe" stroke-width="9" stroke-linecap="round"/>
+                </g>
+
+                <!-- 路線 3（下方曲線）：小明家(100,155) -> 商店(280,235) -> 學校(460,155) -->
+                <g onclick="chooseL4Route('bot')" class="route-path">
+                  <path id="route-bot-bg" d="M100,155 C100,235 160,235 280,235 C400,235 460,235 460,155" fill="none" stroke="#94a3b8" stroke-width="14" stroke-linecap="round"/>
+                  <path id="route-bot" d="M100,155 C100,235 160,235 280,235 C400,235 460,235 460,155" fill="none" stroke="#dbeafe" stroke-width="9" stroke-linecap="round"/>
+                </g>
+
+                <!-- 地標節點（還原圖片藍色圓點與文字） -->
+                <!-- 郵局 -->
+                <circle cx="280" cy="62" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="2.5"/>
+                <text x="280" y="38" text-anchor="middle" font-size="18" font-weight="900" fill="#1e293b">📮 郵局</text>
+
+                <!-- 商店 -->
+                <circle cx="280" cy="235" r="10" fill="#2563eb" stroke="#ffffff" stroke-width="2.5"/>
+                <text x="280" y="272" text-anchor="middle" font-size="18" font-weight="900" fill="#1e293b">🏪 商店</text>
+
+                <!-- 小明家 -->
+                <circle cx="100" cy="155" r="11" fill="#2563eb" stroke="#ffffff" stroke-width="2.5"/>
+                <text x="48" y="161" text-anchor="middle" font-size="18" font-weight="900" fill="#1e293b">🏠 小明家</text>
+
+                <!-- 學校 -->
+                <circle cx="460" cy="155" r="11" fill="#2563eb" stroke="#ffffff" stroke-width="2.5"/>
+                <text x="512" y="161" text-anchor="middle" font-size="18" font-weight="900" fill="#1e293b">🏫 學校</text>
+
+                <!-- 路線標籤徽章 -->
+                <rect x="145" y="76" width="64" height="22" rx="11" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+                <text x="177" y="91" text-anchor="middle" font-size="12" font-weight="900" fill="#1d4ed8">路線 1</text>
+
+                <rect x="248" y="124" width="64" height="22" rx="11" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+                <text x="280" y="139" text-anchor="middle" font-size="12" font-weight="900" fill="#047857">路線 2</text>
+
+                <rect x="145" y="210" width="64" height="22" rx="11" fill="#fff7ed" stroke="#f97316" stroke-width="1.5"/>
+                <text x="177" y="225" text-anchor="middle" font-size="12" font-weight="900" fill="#c2410c">路線 3</text>
+
+                <!-- 動畫跑者與計步器 (預設隱藏，點擊出發驗證後顯示) -->
+                <g id="runner-top" opacity="0">
+                  <circle cx="100" cy="155" r="14" fill="#3b82f6" stroke="#fff" stroke-width="2"/>
+                  <text x="100" y="160" text-anchor="middle" font-size="15">🧙‍♂️</text>
+                  <rect x="65" y="122" width="70" height="20" rx="6" fill="#1e3a8a"/>
+                  <text id="meter-top" x="100" y="136" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">0m</text>
+                </g>
+
+                <g id="runner-mid" opacity="0">
+                  <circle cx="100" cy="155" r="14" fill="#10b981" stroke="#fff" stroke-width="2"/>
+                  <text x="100" y="160" text-anchor="middle" font-size="15">🐱</text>
+                  <rect x="65" y="122" width="70" height="20" rx="6" fill="#065f46"/>
+                  <text id="meter-mid" x="100" y="136" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">0m</text>
+                </g>
+
+                <g id="runner-bot" opacity="0">
+                  <circle cx="100" cy="155" r="14" fill="#f97316" stroke="#fff" stroke-width="2"/>
+                  <text x="100" y="160" text-anchor="middle" font-size="15">🧙‍♀️</text>
+                  <rect x="65" y="174" width="70" height="20" rx="6" fill="#9a3412"/>
+                  <text id="meter-bot" x="100" y="188" text-anchor="middle" font-size="11" font-weight="bold" fill="#fff">0m</text>
+                </g>
+              </g>
+
+              <!-- ====== 「拉直比較」特效群組 ====== -->
+              <g id="l4-straight-group" opacity="0" pointer-events="none">
+                <text x="280" y="34" text-anchor="middle" font-size="16" font-weight="900" fill="#4338ca">✨ 魔法拉直對比：把三條路拉成水平線段比一比！</text>
+                
+                <!-- 基準起點線 -->
+                <line x1="70" y1="55" x2="70" y2="265" stroke="#ef4444" stroke-width="3" stroke-dasharray="6,4"/>
+                <text x="70" y="285" text-anchor="middle" font-size="13" font-weight="900" fill="#dc2626">起點：小明家</text>
+
+                <!-- 路線 1 拉直 (420m -> 350px) -->
+                <text x="78" y="75" font-size="14" font-weight="900" fill="#1d4ed8">路線 1（經過郵局的折線）：420 公尺</text>
+                <line id="bar-top" x1="70" y1="90" x2="70" y2="90" stroke="#3b82f6" stroke-width="14" stroke-linecap="round"/>
+
+                <!-- 路線 2 拉直 (300m -> 250px) -->
+                <text x="78" y="145" font-size="14" font-weight="900" fill="#047857">路線 2（直達學校的線段）：300 公尺 ⭐最短！</text>
+                <line id="bar-mid" x1="70" y1="160" x2="70" y2="160" stroke="#10b981" stroke-width="14" stroke-linecap="round"/>
+
+                <!-- 路線 3 拉直 (480m -> 400px) -->
+                <text x="78" y="215" font-size="14" font-weight="900" fill="#c2410c">路線 3（經過商店的曲線）：480 公尺</text>
+                <line id="bar-bot" x1="70" y1="230" x2="70" y2="230" stroke="#f97316" stroke-width="14" stroke-linecap="round"/>
+              </g>
+            </svg>
+
+            <!-- 地圖下方兩個魔法特效按鈕 -->
+            <div class="flex flex-wrap items-center justify-center gap-2.5 mt-2">
+              <button id="btn-race" onclick="startL4Race()" class="btn-3d bg-rose-500 hover:bg-rose-400 text-white font-black px-4 py-2 rounded-2xl text-sm flex items-center gap-1.5">
+                <span>🏃‍♂️</span>
+                <span>出發動畫驗證</span>
+              </button>
+              <button id="btn-straight" onclick="toggleL4Straighten()" class="btn-3d bg-purple-600 hover:bg-purple-500 text-white font-black px-4 py-2 rounded-2xl text-sm flex items-center gap-1.5">
+                <span>🪄</span>
+                <span id="btn-straight-text">拉直比較長度</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 右側：互動問答面板 (佔 5 欄) -->
+          <div class="lg:col-span-5 flex flex-col gap-3.5">
+            <!-- 問題 1 -->
+            <div class="bg-amber-50 border-2 border-amber-200 rounded-2xl p-3.5">
+              <div class="font-black text-slate-800 text-base mb-2 flex items-center gap-1.5">
+                <span class="bg-amber-400 text-slate-900 w-6 h-6 rounded-full inline-flex items-center justify-center text-sm">1</span>
+                <span>小明去上學有幾條路？</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                ${[2, 3, 4].map(n => `
+                  <button id="l4-q1-${n}" onclick="answerL4Q1(${n})"
+                    class="btn-3d bg-white hover:bg-amber-200 border-2 border-amber-300 font-black py-2 rounded-xl text-slate-800 text-sm sm:text-base">
+                    ${n} 條
+                  </button>
+                `).join('')}
+              </div>
+            </div>
+
+            <!-- 問題 2 -->
+            <div class="bg-emerald-50 border-2 border-emerald-200 rounded-2xl p-3.5">
+              <div class="font-black text-slate-800 text-base mb-2 flex items-center gap-1.5">
+                <span class="bg-emerald-400 text-slate-900 w-6 h-6 rounded-full inline-flex items-center justify-center text-sm">2</span>
+                <span>哪條路最近？（可點擊地圖路線）</span>
+              </div>
+              <div class="flex flex-col gap-2">
+                <button id="l4-q2-top" onclick="chooseL4Route('top')" class="btn-3d bg-white hover:bg-blue-100 border-2 border-slate-200 font-bold py-2 px-3 rounded-xl text-left text-sm text-slate-700">
+                  路線 1：小明家 ➔ 郵局 ➔ 學校
+                </button>
+                <button id="l4-q2-mid" onclick="chooseL4Route('mid')" class="btn-3d bg-white hover:bg-emerald-100 border-2 border-slate-200 font-bold py-2 px-3 rounded-xl text-left text-sm text-slate-700">
+                  路線 2：小明家 ➔ 學校（中間直路）
+                </button>
+                <button id="l4-q2-bot" onclick="chooseL4Route('bot')" class="btn-3d bg-white hover:bg-orange-100 border-2 border-slate-200 font-bold py-2 px-3 rounded-xl text-left text-sm text-slate-700">
+                  路線 3：小明家 ➔ 商店 ➔ 學校
+                </button>
+              </div>
+            </div>
+
+            <!-- 過關確認按鈕 -->
+            <button onclick="checkLevel4()" class="btn-3d bg-indigo-600 hover:bg-indigo-500 text-white font-black py-3 rounded-2xl text-base sm:text-lg shadow-lg">
+              🌟 確認答案並領取星星
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function answerL4Q1(n) {
+      playSound('click');
+      l4CountAns = n;
+      [2, 3, 4].forEach(num => {
+        const btn = document.getElementById(`l4-q1-${num}`);
+        if (num === n) {
+          btn.className = 'btn-3d bg-amber-400 border-2 border-amber-600 font-black py-2 rounded-xl text-slate-950 text-sm sm:text-base';
+        } else {
+          btn.className = 'btn-3d bg-white hover:bg-amber-200 border-2 border-amber-300 font-black py-2 rounded-xl text-slate-800 text-sm sm:text-base';
+        }
+      });
+    }
+
+    function chooseL4Route(route) {
+      playSound('click');
+      l4ShortestAns = route;
+
+      // 如果正在拉直模式，切回地圖模式以高亮路線
+      if (l4Straightened) toggleL4Straighten();
+
+      const colors = {
+        top: { stroke: '#3b82f6', bg: '#1d4ed8' },
+        mid: { stroke: '#10b981', bg: '#047857' },
+        bot: { stroke: '#f97316', bg: '#c2410c' }
+      };
+
+      ['top', 'mid', 'bot'].forEach(r => {
+        const pathEl = document.getElementById(`route-${r}`);
+        const bgEl = document.getElementById(`route-${r}-bg`);
+        const btnEl = document.getElementById(`l4-q2-${r}`);
+
+        if (r === route) {
+          pathEl.setAttribute('stroke', colors[r].stroke);
+          bgEl.setAttribute('stroke', colors[r].bg);
+          btnEl.className = 'btn-3d bg-indigo-100 border-2 border-indigo-600 font-black py-2 px-3 rounded-xl text-left text-sm text-indigo-900';
+        } else {
+          pathEl.setAttribute('stroke', '#dbeafe');
+          bgEl.setAttribute('stroke', '#94a3b8');
+          btnEl.className = 'btn-3d bg-white hover:bg-slate-100 border-2 border-slate-200 font-bold py-2 px-3 rounded-xl text-left text-sm text-slate-700';
+        }
+      });
+    }
+
+    function checkLevel4() {
+      if (!l4CountAns || !l4ShortestAns) {
+        playSound('wrong');
+        setFeedback('error', '請先同時選擇「有幾條路」和「哪條路最近」再送出喔！');
+        return;
+      }
+
+      if (l4CountAns === 3 && l4ShortestAns === 'mid') {
+        playSound('correct');
+        awardStars(4, 3);
+        setFeedback('success', '太棒了！小明去上學共有 3 條路，中間直達學校的線段（路線 2）最近！獲得 3 顆星星！');
+        if (!l4RaceRunning) startL4Race();
+      } else if (l4CountAns !== 3) {
+        playSound('wrong');
+        setFeedback('error', '數一數地圖上從小明家到學校，上方、中間、下方總共有幾條路線呢？');
+      } else {
+        playSound('wrong');
+        setFeedback('error', '經過郵局或商店都繞彎了，試著按「出發動畫驗證」看看誰最先到學校！');
+      }
+    }
+
+    /* 第四關特效 1：三角色同時出發競速與即時距離計步器 */
+    function startL4Race() {
+      if (l4RaceRunning) return;
+      if (l4Straightened) toggleL4Straighten();
+
+      playSound('race');
+      l4RaceRunning = true;
+      const btn = document.getElementById('btn-race');
+      if (btn) btn.disabled = true;
+
+      const rTop = document.getElementById('runner-top');
+      const rMid = document.getElementById('runner-mid');
+      const rBot = document.getElementById('runner-bot');
+      const mTop = document.getElementById('meter-top');
+      const mMid = document.getElementById('meter-mid');
+      const mBot = document.getElementById('meter-bot');
+
+      [rTop, rMid, rBot].forEach(el => el && el.setAttribute('opacity', '1'));
+
+      // 路線總長設定：中間線段 300m、上方折線 420m、下方曲線 480m
+      // 固定速度：每秒走 150m -> 中間需 2.0s，上方需 2.8s，下方需 3.2s
+      const speed = 150;
+      const distMid = 300;
+      const distTop = 420;
+      const distBot = 480;
+      const maxDuration = (distBot / speed) * 1000;
+      const startTime = performance.now();
+
+      // 貝茲曲線點計算輔助函數
+      const cubicBezier = (t, p0, p1, p2, p3) => {
+        const u = 1 - t;
+        return u * u * u * p0 + 3 * u * u * t * p1 + 3 * u * t * t * p2 + t * t * t * p3;
+      };
+
+      function animateFrame(now) {
+        const elapsedSec = (now - startTime) / 1000;
+
+        // 1. 中間線段 (100,155) -> (460,155)
+        const curDistMid = Math.min(distMid, elapsedSec * speed);
+        const pMid = curDistMid / distMid;
+        const xMid = 100 + 360 * pMid;
+        const yMid = 155;
+        rMid.setAttribute('transform', `translate(${xMid - 100}, ${yMid - 155})`);
+        mMid.textContent = curDistMid >= distMid ? `🏁 ${distMid}m` : `${Math.round(curDistMid)}m`;
+
+        // 2. 上方折線 (100,155) -> (280,62) -> (460,155)
+        const curDistTop = Math.min(distTop, elapsedSec * speed);
+        const pTop = curDistTop / distTop;
+        let xTop, yTop;
+        if (pTop <= 0.5) {
+          const seg = pTop * 2;
+          xTop = 100 + (280 - 100) * seg;
+          yTop = 155 + (62 - 155) * seg;
+        } else {
+          const seg = (pTop - 0.5) * 2;
+          xTop = 280 + (460 - 280) * seg;
+          yTop = 62 + (155 - 62) * seg;
+        }
+        rTop.setAttribute('transform', `translate(${xTop - 100}, ${yTop - 155})`);
+        mTop.textContent = curDistTop >= distTop ? `🏁 ${distTop}m` : `${Math.round(curDistTop)}m`;
+
+        // 3. 下方曲線 M100,155 C100,235 160,235 280,235 C400,235 460,235 460,155
+        const curDistBot = Math.min(distBot, elapsedSec * speed);
+        const pBot = curDistBot / distBot;
+        let xBot, yBot;
+        if (pBot <= 0.5) {
+          const seg = pBot * 2;
+          xBot = cubicBezier(seg, 100, 100, 160, 280);
+          yBot = cubicBezier(seg, 155, 235, 235, 235);
+        } else {
+          const seg = (pBot - 0.5) * 2;
+          xBot = cubicBezier(seg, 280, 400, 460, 460);
+          yBot = cubicBezier(seg, 235, 235, 235, 155);
+        }
+        rBot.setAttribute('transform', `translate(${xBot - 100}, ${yBot - 155})`);
+        mBot.textContent = curDistBot >= distBot ? `🏁 ${distBot}m` : `${Math.round(curDistBot)}m`;
+
+        if ((now - startTime) < maxDuration + 100) {
+          requestAnimationFrame(animateFrame);
+        } else {
+          l4RaceRunning = false;
+          if (btn) btn.disabled = false;
+          setFeedback('info', '動畫驗證完成！中間線段（300m）最先抵達學校，折線（420m）與曲線（480m）都比較遠！');
+        }
+      }
+
+      requestAnimationFrame(animateFrame);
+    }
+
+    /* 第四關特效 2：將折線與曲線動態「拉直」成水平線段並排比較 */
+    function toggleL4Straighten() {
+      if (l4RaceRunning) return;
+      playSound('race');
+      l4Straightened = !l4Straightened;
+
+      const mapGroup = document.getElementById('l4-map-group');
+      const straightGroup = document.getElementById('l4-straight-group');
+      const btnText = document.getElementById('btn-straight-text');
+
+      if (l4Straightened) {
+        mapGroup.setAttribute('opacity', '0.12');
+        straightGroup.setAttribute('opacity', '1');
+        btnText.textContent = '還原上學地圖';
+
+        // 動態伸長三條水平長條 (70 -> 70 + 長度)
+        const barTop = document.getElementById('bar-top');
+        const barMid = document.getElementById('bar-mid');
+        const barBot = document.getElementById('bar-bot');
+
+        let progress = 0;
+        const step = () => {
+          progress += 0.06;
+          const ease = 1 - Math.pow(1 - Math.min(1, progress), 3);
+          barTop.setAttribute('x2', 70 + 350 * ease); // 420m
+          barMid.setAttribute('x2', 70 + 250 * ease); // 300m
+          barBot.setAttribute('x2', 70 + 400 * ease); // 480m
+          if (progress < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+        setFeedback('info', '看！把折線與曲線拉直後並排對比，中間的線段（300m）明顯最短！');
+      } else {
+        mapGroup.setAttribute('opacity', '1');
+        straightGroup.setAttribute('opacity', '0');
+        btnText.textContent = '拉直比較長度';
+      }
+    }
+
+    /* ==========================================================================
+       7. 第五關：生活應用小測驗
+       ========================================================================== */
+    let l5Index = 0;
+    let l5Score = 0;
+    const l5Questions = [
+      {
+        emoji: '⛰️🚇',
+        title: '情境 1：高速公路遇到大山',
+        question: '工程師修築高速公路時，常常直接開鑿一條直直的「隧道」穿過大山，而不是繞著山腳走，這是為什麼？',
+        options: [
+          '因為兩點之間線段最短，開直隧道可以縮短距離、節省時間',
+          '因為隧道裡面比較涼快，可以省冷氣費',
+          '因為繞山路沒有風景可以看'
+        ],
+        answer: 0,
+        explain: '沒錯！穿山隧道把彎曲的盤山公路變成了直直的線段，利用了「兩點之間線段最短」的原理！'
+      },
+      {
+        emoji: '🌱🚫',
+        title: '情境 2：愛護公園小草坪',
+        question: '公園轉角有一塊漂亮的大草坪，有些人為了少走幾步路，直接斜斜踩過草坪。雖然這麼做不文明，但他們利用了什麼數學原理？',
+        options: [
+          '三角形有三個角',
+          '兩點之間線段最短（斜線段比轉角折線更短）',
+          '圓形沒有端點'
+        ],
+        answer: 1,
+        explain: '答對了！斜穿草坪是「線段」，沿人行道轉彎是「折線」，雖然線段較短，但我們要愛護花草不能踐踏草坪喔！'
+      },
+      {
+        emoji: '🌉⛵',
+        title: '情境 3：跨海大橋的設計',
+        question: '連接兩座海島的「跨海大橋」，設計師通常會盡量把橋面設計成筆直的，主要是為了什麼？',
+        options: [
+          '讓大橋看起來像一把尺',
+          '兩點之間線段最短，可以減少建橋材料與通行距離',
+          '讓船隻沒辦法通過'
+        ],
+        answer: 1,
+        explain: '太棒了！筆直的跨海大橋是連接兩座海島最短的線段，既省材料又讓車輛更快到達！'
+      }
+    ];
+
+    function renderLevel5() {
+      l5Index = 0;
+      l5Score = 0;
+      renderL5Question();
+    }
+
+    function renderL5Question() {
+      const q = l5Questions[l5Index];
+      setFeedback('info', `第 ${l5Index + 1} / ${l5Questions.length} 題：請選出最符合數學原理的答案！`);
+      const container = document.getElementById('stage-container');
+
+      container.innerHTML = `
+        <div class="max-w-2xl mx-auto w-full bg-indigo-50/80 border-2 border-indigo-200 rounded-3xl p-5 sm:p-6 pop-in">
+          <div class="flex items-center justify-between mb-3">
+            <span class="bg-indigo-600 text-white text-xs sm:text-sm font-black px-3.5 py-1 rounded-full">${q.title}</span>
+            <span class="text-sm font-black text-indigo-700">進度：${l5Index + 1} / ${l5Questions.length}</span>
+          </div>
+
+          <div class="flex flex-col sm:flex-row items-center gap-4 bg-white p-4 rounded-2xl border border-indigo-100 mb-4">
+            <div class="text-5xl shrink-0">${q.emoji}</div>
+            <p class="text-base sm:text-lg font-black text-slate-800 leading-snug">${q.question}</p>
+          </div>
+
+          <div class="space-y-2.5" id="l5-options">
+            ${q.options.map((opt, idx) => `
+              <button onclick="answerL5(${idx})"
+                class="w-full btn-3d bg-white hover:bg-amber-100 border-2 border-slate-200 hover:border-amber-400 p-3.5 rounded-2xl text-left font-bold text-slate-800 text-sm sm:text-base flex items-center gap-3">
+                <span class="w-7 h-7 rounded-full bg-indigo-100 text-indigo-700 font-black flex items-center justify-center shrink-0">
+                  ${['A', 'B', 'C'][idx]}
+                </span>
+                <span>${opt}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function answerL5(selectedIdx) {
+      const q = l5Questions[l5Index];
+      const buttons = document.querySelectorAll('#l5-options button');
+      buttons.forEach(b => b.disabled = true);
+
+      if (selectedIdx === q.answer) {
+        playSound('correct');
+        l5Score++;
+        buttons[selectedIdx].classList.remove('bg-white', 'border-slate-200');
+        buttons[selectedIdx].classList.add('bg-emerald-100', 'border-emerald-500', 'text-emerald-900');
+        setFeedback('success', q.explain);
+
+        setTimeout(() => {
+          if (l5Index < l5Questions.length - 1) {
+            l5Index++;
+            renderL5Question();
+          } else {
+            awardStars(5, 3);
+            setFeedback('success', '恭喜完成所有生活應用挑戰，獲得最後 3 顆星星！');
+          }
+        }, 1800);
+      } else {
+        playSound('wrong');
+        buttons[selectedIdx].classList.remove('bg-white', 'border-slate-200');
+        buttons[selectedIdx].classList.add('bg-rose-100', 'border-rose-400', 'text-rose-900');
+        setFeedback('error', '再想一想「兩點之間線段最短」喔！再選一次看看！');
+        setTimeout(() => {
+          buttons.forEach((b, i) => {
+            if (i !== selectedIdx) b.disabled = false;
+          });
+        }, 700);
+      }
+    }
+
+    /* ==========================================================================
+       8. 網站啟動初始化
+       ========================================================================== */
+    window.onload = function () {
+      changeLevel(1);
+    };
+  </script>
+</body>
+</html>
